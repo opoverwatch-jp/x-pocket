@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Xブックマーク</title>
+<style>
+*{box-sizing:border-box}body{font-family:-apple-system,sans-serif;margin:0;background:#f5f5f7;color:#111;padding-bottom:80px}
+header{padding:16px;background:#fff;position:sticky;top:0;z-index:10;border-bottom:1px solid #eee}
+h1{font-size:20px;margin:0 0 12px}
+.add{display:flex;gap:8px;margin-bottom:12px}
+.add input{flex:1;padding:12px;border:1px solid #ddd;border-radius:12px;font-size:16px}
+.add button{padding:12px 16px;background:#111;color:#fff;border:none;border-radius:12px;font-size:15px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.tab{padding:8px 14px;border-radius:999px;background:#eee;border:none;font-size:14px;white-space:nowrap}
+.tab.on{background:#111;color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}
+@media(max-width:500px){.grid{grid-template-columns:1fr 1fr}}
+.card{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.thumb{width:100%;aspect-ratio:4/3;object-fit:cover;background:#ddd;display:block}
+.noimg{aspect-ratio:4/3;background:linear-gradient(135deg,#667eea,#764ba2);display:flex;align-items:center;justify-content:center;color:#fff;font-size:32px}
+.body{padding:12px}
+.genre{font-size:11px;color:#888;display:flex;justify-content:space-between}
+.text{font-size:14px;margin:6px 0;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.user{font-size:12px;color:#888}
+.actions{display:flex;gap:6px;margin-top:10px}
+.actions button{flex:1;padding:8px;border:1px solid #eee;background:#fff;border-radius:8px;font-size:12px}
+.empty{text-align:center;color:#888;padding:60px 20px}
+.msg{padding:12px 16px;font-size:14px;color:#555}
+</style></head><body>
+<header><h1>Xブックマーク</h1>
+<div class="add"><input id="url" placeholder="Xのリンクを貼る" inputmode="url"><button onclick="addPost()">追加</button></div>
+<div class="tabs" id="tabs"></div></header>
+<div class="msg" id="msg"></div>
+<div class="grid" id="grid"></div>
+<script>
+const GENRES=['すべて','ギーク','tip・ハック','グラビア','その他'];
+let filter='すべて';
+let posts=JSON.parse(localStorage.getItem('xbm')||'[]');
+function save(){localStorage.setItem('xbm',JSON.stringify(posts))}
+function classify(text,user){
+  const t=(text+' '+user).toLowerCase();
+  const geek=['ai','ガジェット','pc','iphone','ipad','アプリ','プログラミング','コード','github','スマホ','イヤホン','キーボード','マウス','モニター','cpu','gpu','chatgpt','claude','grok','gemini','apple','google','microsoft','amazon','楽天','セール','割引','クーポン'];
+  const tip=['方法','コツ','裏技','ハック','tip','やり方','使い方','便利','時短','ライフハック','知らなかった','保存版','まとめ','ランキング','おすすめ','比較','レビュー'];
+  const grav=['グラビア','写真集','撮影','モデル','コスプレ','水着','下着','ランジェリー'];
+  let g=0,ti=0,gr=0;
+  geek.forEach(k=>{if(t.includes(k))g++});
+  tip.forEach(k=>{if(t.includes(k))ti++});
+  grav.forEach(k=>{if(t.includes(k))gr++});
+  if(gr>0&&gr>=g&&gr>=ti)return'グラビア';
+  if(ti>g)return'tip・ハック';
+  if(g>0)return'ギーク';
+  if(text.length<30)return'グラビア';
+  return'その他';
+}
+async function addPost(){
+  const input=document.getElementById('url');const url=input.value.trim();
+  const msg=document.getElementById('msg');
+  const m=url.match(/status\/(\d+)/);
+  if(!m){msg.textContent='Xのリンクを貼ってね';return}
+  msg.textContent='取得中…';
+  try{
+    const r=await fetch('https://api.vxtwitter.com/Twitter/status/'+m[1]);
+    const d=await r.json();
+    const genre=classify(d.text||'',d.user_screen_name||'');
+    posts.unshift({id:m[1],url:'https://x.com/'+d.user_screen_name+'/status/'+m[1],text:d.text||'',user:d.user_name||'',screen:d.user_screen_name||'',media:(d.mediaURLs||[])[0]||'',genre:genre,date:Date.now()});
+    save();input.value='';msg.textContent=genre+'に保存した';render();
+  }catch(e){msg.textContent='取得できなかった。リンクを確認して'}
+}
+function render(){
+  document.getElementById('tabs').innerHTML=GENRES.map(g=>`<button class="tab ${g===filter?'on':''}" onclick="filter='${g}';render()">${g}</button>`).join('');
+  const list=posts.filter(p=>filter==='すべて'||p.genre===filter);
+  const grid=document.getElementById('grid');
+  if(!list.length){grid.innerHTML='<div class="empty">まだ何もない<br>Xのリンクを貼って追加して</div>';return}
+  grid.innerHTML=list.map((p,i)=>{
+    const idx=posts.indexOf(p);
+    const img=p.media?`<img class="thumb" src="${p.media}" loading="lazy">`:'<div class="noimg">𝕏</div>';
+    return `<div class="card">${img}<div class="body"><div class="genre"><span>${p.genre}</span></div><div class="text">${escapeHtml(p.text)}</div><div class="user">@${escapeHtml(p.screen)}</div><div class="actions"><button onclick="window.open('${p.url}')">開く</button><button onclick="cycle(${idx})">分類変更</button><button onclick="del(${idx})">削除</button></div></div></div>`;
+  }).join('');
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function cycle(i){const gs=['ギーク','tip・ハック','グラビア','その他'];posts[i].genre=gs[(gs.indexOf(posts[i].genre)+1)%gs.length];save();render()}
+function del(i){if(confirm('削除する？')){posts.splice(i,1);save();render()}}
+render();
+</script></body></html>
