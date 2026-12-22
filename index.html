@@ -73,7 +73,7 @@ function render(){
   grid.innerHTML=list.map((p,i)=>{
     const idx=posts.indexOf(p);
     const img=p.media?`<img class="thumb" src="${p.media}" loading="lazy">`:'<div class="noimg">𝕏</div>';
-    return `<div class="card">${img}<div class="body"><div class="genre"><span>${escapeHtml(p.genre)}</span></div><div class="text">${escapeHtml(p.text)}</div><div class="user">@${escapeHtml(p.screen)}</div><div class="actions"><button onclick="window.open('${p.url}')">開く</button><button onclick="cycle(${idx})">分類変更</button><button onclick="del(${idx})">削除</button></div></div></div>`;
+    return `<div class="card">${img}<div class="body"><div class="genre"><span>${escapeHtml(p.genre)}</span></div><div class="text">${escapeHtml(p.text)}</div><div class="user">@${escapeHtml(p.screen)}</div><div class="actions"><button onclick="window.open('${p.url}')">開く</button><button onclick="copyLink('${p.url}')">リンクコピー</button><button onclick="cycle(${idx})">分類変更</button><button onclick="del(${idx})">削除</button></div></div></div>`;
   }).join('');
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -114,6 +114,7 @@ function addGenre(){
   if(genres.includes(name)){alert('同じ名前のジャンルがある');return}
   genres.push(name);saveGenres();render();renderGenreEditor();
 }
+async function copyLink(u){try{await navigator.clipboard.writeText(u);document.getElementById('msg').textContent='リンクをコピーした'}catch(e){prompt('リンク',u)}}
 function del(i){if(confirm('削除する？')){posts.splice(i,1);save();render()}}
 render();
 </script></body></html>
