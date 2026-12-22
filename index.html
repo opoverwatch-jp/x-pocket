@@ -25,11 +25,12 @@ h1{font-size:20px;margin:0 0 12px}
 </style></head><body>
 <header><h1>Xブックマーク</h1>
 <div class="add"><input id="url" placeholder="Xのリンクを貼る" inputmode="url"><button onclick="addPost()">追加</button></div>
-<div class="tabs" id="tabs"></div></header>
+<div class="tabs" id="tabs"></div><button onclick="editGenres()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">ジャンル編集</button></header>
 <div class="msg" id="msg"></div>
 <div class="grid" id="grid"></div>
 <script>
-const GENRES=['すべて','ギーク','tip・ハック','グラビア','その他'];
+let genres=JSON.parse(localStorage.getItem('xbm_genres')||'["ギーク","tip・ハック","グラビア","その他"]');
+function saveGenres(){localStorage.setItem('xbm_genres',JSON.stringify(genres))}
 let filter='すべて';
 let posts=JSON.parse(localStorage.getItem('xbm')||'[]');
 function save(){localStorage.setItem('xbm',JSON.stringify(posts))}
@@ -63,7 +64,7 @@ async function addPost(){
   }catch(e){msg.textContent='取得できなかった。リンクを確認して'}
 }
 function render(){
-  document.getElementById('tabs').innerHTML=GENRES.map(g=>`<button class="tab ${g===filter?'on':''}" onclick="filter='${g}';render()">${g}</button>`).join('');
+  document.getElementById('tabs').innerHTML=['すべて',...genres].map(g=>`<button class="tab ${g===filter?'on':''}" onclick="filter='${g}';render()">${g}</button>`).join('');
   const list=posts.filter(p=>filter==='すべて'||p.genre===filter);
   const grid=document.getElementById('grid');
   if(!list.length){grid.innerHTML='<div class="empty">まだ何もない<br>Xのリンクを貼って追加して</div>';return}
@@ -74,7 +75,13 @@ function render(){
   }).join('');
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function cycle(i){const gs=['ギーク','tip・ハック','グラビア','その他'];posts[i].genre=gs[(gs.indexOf(posts[i].genre)+1)%gs.length];save();render()}
+function cycle(i){posts[i].genre=genres[(genres.indexOf(posts[i].genre)+1)%genres.length];save();render()}
+function editGenres(){
+  const name=prompt('ジャンル名を入力（空欄でキャンセル）\n既存: '+genres.join('、'));
+  if(!name)return;
+  if(genres.includes(name)){if(confirm(name+'を削除する？')){genres=genres.filter(g=>g!==name);saveGenres();render()}}
+  else{genres.push(name);saveGenres();render()}
+}
 function del(i){if(confirm('削除する？')){posts.splice(i,1);save();render()}}
 render();
 </script></body></html>
