@@ -25,7 +25,7 @@ h1{font-size:20px;margin:0 0 12px}
 </style></head><body>
 <header><h1>Xブックマーク</h1>
 <div class="add"><input id="url" placeholder="Xのリンクを貼る" inputmode="url"><button onclick="addPost()">追加</button></div>
-<div class="tabs" id="tabs"></div><button onclick="editGenres()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">ジャンル編集</button></header>
+<div class="tabs" id="tabs"></div><button onclick="toggleGenreEditor()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">ジャンル編集</button><div id="genreEditor" style="display:none;margin-top:12px"></div></header>
 <div class="msg" id="msg"></div>
 <div class="grid" id="grid"></div>
 <script>
@@ -43,11 +43,13 @@ function classify(text,user){
   geek.forEach(k=>{if(t.includes(k))g++});
   tip.forEach(k=>{if(t.includes(k))ti++});
   grav.forEach(k=>{if(t.includes(k))gr++});
-  if(gr>0&&gr>=g&&gr>=ti)return'グラビア';
-  if(ti>g)return'tip・ハック';
-  if(g>0)return'ギーク';
-  if(text.length<30)return'グラビア';
-  return'その他';
+  let result='その他';
+  if(gr>0&&gr>=g&&gr>=ti)result='グラビア';
+  else if(ti>g)result='tip・ハック';
+  else if(g>0)result='ギーク';
+  else if(text.length<30)result='グラビア';
+  if(genres.includes(result))return result;
+  return genres.includes('その他')?'その他':genres[0];
 }
 async function addPost(){
   const input=document.getElementById('url');const url=input.value.trim();
@@ -59,28 +61,58 @@ async function addPost(){
     const r=await fetch('https://api.vxtwitter.com/Twitter/status/'+m[1]);
     const d=await r.json();
     const genre=classify(d.text||'',d.user_screen_name||'');
-    posts.unshift({id:m[1],url:'https://x.com/'+d.user_screen_name+'/status/'+m[1],text:d.text||'',user:d.user_name||'',screen:d.user_screen_name||'',media:(d.mediaURLs||[])[0]||'',genre:genre,date:Date.now()});
+    posts.unshift({id:m[1],url:'https://x.com/'+d.user_screen_name+'/status/'+m[1],text:d.text||'',user:d.user_name||'',screen:d.user_screen_name||'',media:((d.media_extended||[])[0]||{}).thumbnail_url||(d.mediaURLs||[])[0]||'',genre:genre,date:Date.now()});
     save();input.value='';msg.textContent=genre+'に保存した';render();
   }catch(e){msg.textContent='取得できなかった。リンクを確認して'}
 }
 function render(){
-  document.getElementById('tabs').innerHTML=['すべて',...genres].map(g=>`<button class="tab ${g===filter?'on':''}" onclick="filter='${g}';render()">${g}</button>`).join('');
+  document.getElementById('tabs').innerHTML=['すべて',...genres].map((g,i)=>`<button class="tab ${g===filter?'on':''}" onclick="setFilter(${i})">${escapeHtml(g)}</button>`).join('');
   const list=posts.filter(p=>filter==='すべて'||p.genre===filter);
   const grid=document.getElementById('grid');
   if(!list.length){grid.innerHTML='<div class="empty">まだ何もない<br>Xのリンクを貼って追加して</div>';return}
   grid.innerHTML=list.map((p,i)=>{
     const idx=posts.indexOf(p);
     const img=p.media?`<img class="thumb" src="${p.media}" loading="lazy">`:'<div class="noimg">𝕏</div>';
-    return `<div class="card">${img}<div class="body"><div class="genre"><span>${p.genre}</span></div><div class="text">${escapeHtml(p.text)}</div><div class="user">@${escapeHtml(p.screen)}</div><div class="actions"><button onclick="window.open('${p.url}')">開く</button><button onclick="cycle(${idx})">分類変更</button><button onclick="del(${idx})">削除</button></div></div></div>`;
+    return `<div class="card">${img}<div class="body"><div class="genre"><span>${escapeHtml(p.genre)}</span></div><div class="text">${escapeHtml(p.text)}</div><div class="user">@${escapeHtml(p.screen)}</div><div class="actions"><button onclick="window.open('${p.url}')">開く</button><button onclick="cycle(${idx})">分類変更</button><button onclick="del(${idx})">削除</button></div></div></div>`;
   }).join('');
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function cycle(i){posts[i].genre=genres[(genres.indexOf(posts[i].genre)+1)%genres.length];save();render()}
-function editGenres(){
-  const name=prompt('ジャンル名を入力（空欄でキャンセル）\n既存: '+genres.join('、'));
+function setFilter(i){filter=i===0?'すべて':genres[i-1];render()}
+function toggleGenreEditor(){
+  const box=document.getElementById('genreEditor');
+  box.style.display=box.style.display==='none'?'block':'none';
+  if(box.style.display==='block')renderGenreEditor();
+}
+function renderGenreEditor(){
+  const box=document.getElementById('genreEditor');
+  box.innerHTML=genres.map((g,i)=>`<div style="display:flex;gap:6px;margin-bottom:6px"><input id="genre-${i}" value="${escapeHtml(g)}" style="flex:1;padding:9px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-width:0"><button onclick="renameGenre(${i})" style="padding:9px 12px;border:1px solid #ddd;background:#fff;border-radius:9px">名前変更</button><button onclick="deleteGenre(${i})" style="padding:9px 12px;border:1px solid #ddd;background:#fff;border-radius:9px">削除</button></div>`).join('')
+  +`<div style="display:flex;gap:6px;margin-top:10px"><input id="newGenre" placeholder="新しいジャンル" style="flex:1;padding:9px;border:1px solid #ddd;border-radius:9px;font-size:15px;min-width:0"><button onclick="addGenre()" style="padding:9px 14px;border:none;background:#111;color:#fff;border-radius:9px">追加</button></div>`;
+}
+function renameGenre(i){
+  const name=document.getElementById('genre-'+i).value.trim();
+  if(!name||name===genres[i])return;
+  if(genres.includes(name)){alert('同じ名前のジャンルがある');return}
+  const old=genres[i];genres[i]=name;
+  posts.forEach(p=>{if(p.genre===old)p.genre=name});
+  if(filter===old)filter=name;
+  saveGenres();save();render();renderGenreEditor();
+}
+function deleteGenre(i){
+  if(genres.length<=1){alert('ジャンルは1つ以上必要');return}
+  const old=genres[i];
+  const dest=old==='その他'?genres.find(g=>g!==old):(genres.includes('その他')?'その他':genres.find(g=>g!==old));
+  if(!confirm(old+'を削除する？中の投稿は「'+dest+'」へ移る'))return;
+  genres.splice(i,1);
+  posts.forEach(p=>{if(p.genre===old)p.genre=dest});
+  if(filter===old)filter='すべて';
+  saveGenres();save();render();renderGenreEditor();
+}
+function addGenre(){
+  const name=document.getElementById('newGenre').value.trim();
   if(!name)return;
-  if(genres.includes(name)){if(confirm(name+'を削除する？')){genres=genres.filter(g=>g!==name);saveGenres();render()}}
-  else{genres.push(name);saveGenres();render()}
+  if(genres.includes(name)){alert('同じ名前のジャンルがある');return}
+  genres.push(name);saveGenres();render();renderGenreEditor();
 }
 function del(i){if(confirm('削除する？')){posts.splice(i,1);save();render()}}
 render();
