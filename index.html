@@ -25,7 +25,7 @@ h1{font-size:20px;margin:0 0 12px}
 </style></head><body>
 <header><h1>Xブックマーク</h1>
 <div class="add"><input id="url" placeholder="Xのリンクを貼る" inputmode="url"><button onclick="addPost()">追加</button></div>
-<div class="tabs" id="tabs"></div><button onclick="toggleGenreEditor()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">ジャンル編集</button><div id="genreEditor" style="display:none;margin-top:12px"></div></header>
+<div class="tabs" id="tabs"></div><button onclick="toggleGenreEditor()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">ジャンル編集</button> <button onclick="exportBackup()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">バックアップ保存</button> <button onclick="document.getElementById('importFile').click()" style="margin-top:10px;padding:8px 14px;border:1px solid #ddd;background:#fff;border-radius:999px;font-size:13px">復元</button><input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importBackup(event)"><div id="genreEditor" style="display:none;margin-top:12px"></div></header>
 <div class="msg" id="msg"></div>
 <div class="grid" id="grid"></div>
 <script>
@@ -116,5 +116,25 @@ function addGenre(){
 }
 async function copyLink(u){try{await navigator.clipboard.writeText(u);document.getElementById('msg').textContent='リンクをコピーした'}catch(e){prompt('リンク',u)}}
 function del(i){if(confirm('削除する？')){posts.splice(i,1);save();render()}}
+function exportBackup(){
+  const data={app:'x-pocket',version:1,exportedAt:new Date().toISOString(),genres:genres,posts:posts};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  const d=new Date();a.download='x-pocket-backup-'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'.json';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  document.getElementById('msg').textContent='バックアップを保存した（'+posts.length+'件）';
+}
+async function importBackup(ev){
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(!data||!Array.isArray(data.posts))throw new Error('形式が違う');
+    if(!confirm('今の'+posts.length+'件を、バックアップの'+data.posts.length+'件で置き換える？'))return;
+    posts=data.posts;
+    if(Array.isArray(data.genres)&&data.genres.length)genres=data.genres;
+    save();saveGenres();filter='すべて';render();
+    document.getElementById('msg').textContent='復元した（'+posts.length+'件）';
+  }catch(e){document.getElementById('msg').textContent='復元できなかった。ファイルを確認して'}
+}
 render();
 </script></body></html>
